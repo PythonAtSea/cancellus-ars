@@ -25,9 +25,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} antialiased font-mono`}
       >
-        {children}
+        <header className="p-6 border-b border-border">
+          <h1 className="text-2xl font-bold">Cacellus Ars</h1>
+        </header>
+        <main className="p-6">{children}</main>
       </body>
     </html>
   );
