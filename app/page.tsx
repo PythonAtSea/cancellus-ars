@@ -19,6 +19,7 @@ export default function Home() {
   const [secondaryColor, setSecondaryColor] = useState("#0000FF");
   const [currentColor, setCurrentColor] = useState("transparent");
   const [currentButton, setCurrentButton] = useState<number | null>(null);
+  const [selection, setSelection] = useState<number[] | null>(null);
 
   const handleCellColor = (id: number, color: string) => {
     setCells((prevCells) =>

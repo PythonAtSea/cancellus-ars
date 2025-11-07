@@ -120,6 +120,21 @@
 }
 
 @layer components {
+  .react-colorful {
+    border-radius: 0px !important;
+  }
+  .react-colorful__saturation {
+    border-radius: 0px !important;
+  }
+  .react-colorful__pointer {
+    border-radius: 0px !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-width: 1px !important;
+  }
+  .react-colorful__hue {
+    border-radius: 0px !important;
+  }
   .checkered {
     background-image: 
       linear-gradient(45deg, #222 25%, transparent 25%),

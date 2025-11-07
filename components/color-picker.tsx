@@ -12,9 +12,29 @@ interface ColorPickerProps {
 
 export function ColorPicker({ color, onChange, className }: ColorPickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    }
+
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
 
   return (
-    <div className={cn("relative", className)}>
+    <div ref={containerRef} className={cn("relative", className)}>
       <button
         type="button"
         className="flex items-center gap-2 text-sm font-medium"
@@ -30,7 +50,11 @@ export function ColorPicker({ color, onChange, className }: ColorPickerProps) {
       {isOpen && (
         <div className="absolute top-full mt-2 z-10">
           <div className="bg-card border border-border p-4">
-            <HexColorPicker color={color} onChange={onChange} className="" />
+            <HexColorPicker
+              color={color}
+              onChange={onChange}
+              className="zero-radius"
+            />
             <div className="mt-4">
               <HexColorInput
                 prefixed
