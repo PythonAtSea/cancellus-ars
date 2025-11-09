@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   ArrowsOppositeDirectionX,
+  CaretMaximize,
   Eraser,
   MediaStop,
   Pen,
@@ -32,6 +33,8 @@ export default function Home() {
   const [rectanglePreview, setRectanglePreview] = useState<number[] | null>(
     null
   );
+  const [moveStart, setMoveStart] = useState<number | null>(null);
+  const [movePreview, setMovePreview] = useState<number[] | null>(null);
 
   const getCellCoords = (id: number) => {
     return {
@@ -70,6 +73,37 @@ export default function Home() {
     return { minRow, maxRow, minCol, maxCol };
   };
 
+  const getMovedSelection = (
+    selectedCells: number[],
+    deltaRow: number,
+    deltaCol: number
+  ) => {
+    const bounds = getSelectionBounds(selectedCells);
+    if (!bounds) return selectedCells;
+
+    let clampedDeltaRow = deltaRow;
+    let clampedDeltaCol = deltaCol;
+
+    if (bounds.minRow + deltaRow < 0) {
+      clampedDeltaRow = -bounds.minRow;
+    } else if (bounds.maxRow + deltaRow >= ROWS) {
+      clampedDeltaRow = ROWS - 1 - bounds.maxRow;
+    }
+
+    if (bounds.minCol + deltaCol < 0) {
+      clampedDeltaCol = -bounds.minCol;
+    } else if (bounds.maxCol + deltaCol >= COLS) {
+      clampedDeltaCol = COLS - 1 - bounds.maxCol;
+    }
+
+    return selectedCells.map((id) => {
+      const coords = getCellCoords(id);
+      const newRow = coords.row + clampedDeltaRow;
+      const newCol = coords.col + clampedDeltaCol;
+      return newRow * COLS + newCol;
+    });
+  };
+
   const getHoverStyle = (
     tool: string,
     currentColor: string,
@@ -89,6 +123,37 @@ export default function Home() {
   };
 
   const getCellBorderStyles = (cellId: number) => {
+    if (movePreview && movePreview.includes(cellId)) {
+      const bounds = getSelectionBounds(movePreview);
+      if (!bounds) return {};
+
+      const { minRow, maxRow, minCol, maxCol } = bounds;
+      const coords = getCellCoords(cellId);
+
+      const isTop = coords.row === minRow;
+      const isBottom = coords.row === maxRow;
+      const isLeft = coords.col === minCol;
+      const isRight = coords.col === maxCol;
+
+      const blueColor = "rgb(59, 130, 246)";
+      const baseBorderColor = "var(--border)";
+
+      return {
+        borderTop: isTop
+          ? `2px solid ${blueColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderBottom: isBottom
+          ? `2px solid ${blueColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderLeft: isLeft
+          ? `2px solid ${blueColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderRight: isRight
+          ? `2px solid ${blueColor}`
+          : `1px solid ${baseBorderColor}`,
+      };
+    }
+
     if (rectanglePreview && rectanglePreview.includes(cellId)) {
       const bounds = getSelectionBounds(rectanglePreview);
       if (!bounds) return {};
@@ -209,6 +274,12 @@ export default function Home() {
         setCurrentColor(secondaryColor);
         setCurrentButton(2);
       }
+    } else if (tool === "move" && selection) {
+      if (selection.includes(id)) {
+        setMoveStart(id);
+        setMovePreview(selection);
+        setCurrentButton(event.button);
+      }
     }
   };
 
@@ -226,6 +297,14 @@ export default function Home() {
           );
         }
         setRectanglePreview(rectangleCells);
+      } else if (tool === "move" && moveStart !== null && selection) {
+        const startCoords = getCellCoords(moveStart);
+        const currentCoords = getCellCoords(id);
+        const deltaRow = currentCoords.row - startCoords.row;
+        const deltaCol = currentCoords.col - startCoords.col;
+
+        const movedSelection = getMovedSelection(selection, deltaRow, deltaCol);
+        setMovePreview(movedSelection);
       }
     } else if (isMouseDown && tool === "select" && selectionStart !== null) {
       setSelectionEnd(id);
@@ -267,16 +346,6 @@ export default function Home() {
             </button>
             <button
               className={`border border-border p-2 ${
-                tool === "select" ? "bg-border" : ""
-              }`}
-              onClick={() => {
-                setTool("select");
-              }}
-            >
-              <SquareDashed className="inline-block" /> Select
-            </button>
-            <button
-              className={`border border-border p-2 ${
                 tool === "rectangle" ? "bg-border" : ""
               }`}
               onClick={() => {
@@ -284,6 +353,31 @@ export default function Home() {
               }}
             >
               <MediaStop className="inline-block" /> Rectangle
+            </button>
+            <button
+              className={`border border-border p-2 ${
+                tool === "move" ? "bg-border" : ""
+              }`}
+              onClick={() => {
+                setTool("move");
+                if (!selection) {
+                  setSelection(cells.map((cell) => cell.id));
+                  setSelectionStart(0);
+                  setSelectionEnd(cells.length - 1);
+                }
+              }}
+            >
+              <CaretMaximize className="inline-block" /> Move
+            </button>
+            <button
+              className={`border border-border p-2 ${
+                tool === "select" ? "bg-border" : ""
+              }`}
+              onClick={() => {
+                setTool("select");
+              }}
+            >
+              <SquareDashed className="inline-block" /> Select
             </button>
 
             {selection && (
@@ -294,6 +388,11 @@ export default function Home() {
                     setSelection(null);
                     setSelectionStart(null);
                     setSelectionEnd(null);
+                    setMoveStart(null);
+                    setMovePreview(null);
+                    if (tool === "move") {
+                      setTool("select");
+                    }
                   }}
                 >
                   Clear
@@ -335,6 +434,10 @@ export default function Home() {
         onMouseLeave={() => {
           setIsMouseDown(false);
           setCurrentButton(null);
+          setRectangleStart(null);
+          setRectanglePreview(null);
+          setMoveStart(null);
+          setMovePreview(null);
         }}
         onMouseUp={() => {
           setIsMouseDown(false);
@@ -359,6 +462,74 @@ export default function Home() {
             );
             setRectangleStart(null);
             setRectanglePreview(null);
+          } else if (
+            tool === "move" &&
+            movePreview !== null &&
+            selection &&
+            moveStart !== null
+          ) {
+            const firstCellOldCoords = getCellCoords(selection[0]);
+            const firstCellNewCoords = getCellCoords(movePreview[0]);
+            const deltaRow = firstCellNewCoords.row - firstCellOldCoords.row;
+            const deltaCol = firstCellNewCoords.col - firstCellOldCoords.col;
+
+            if (deltaRow !== 0 || deltaCol !== 0) {
+              const colorMap = new Map<number, string>();
+              selection.forEach((cellId) => {
+                colorMap.set(cellId, cells[cellId].color);
+              });
+
+              setCells((prevCells) => {
+                const newCells = [...prevCells];
+
+                selection.forEach((cellId) => {
+                  if (!movePreview.includes(cellId)) {
+                    newCells[cellId] = {
+                      ...newCells[cellId],
+                      color: "transparent",
+                    };
+                  }
+                });
+
+                selection.forEach((oldCellId) => {
+                  const oldCoords = getCellCoords(oldCellId);
+                  const newRow = oldCoords.row + deltaRow;
+                  const newCol = oldCoords.col + deltaCol;
+
+                  if (
+                    newRow >= 0 &&
+                    newRow < ROWS &&
+                    newCol >= 0 &&
+                    newCol < COLS
+                  ) {
+                    const newCellId = newRow * COLS + newCol;
+                    const color = colorMap.get(oldCellId) || "transparent";
+                    newCells[newCellId] = { ...newCells[newCellId], color };
+                  }
+                });
+
+                return newCells;
+              });
+
+              const newSelectionStart = selection[0];
+              const newSelectionEnd = selection[selection.length - 1];
+              const newSelectionStartCoords = getCellCoords(newSelectionStart);
+              const newSelectionEndCoords = getCellCoords(newSelectionEnd);
+
+              const updatedStartId =
+                (newSelectionStartCoords.row + deltaRow) * COLS +
+                (newSelectionStartCoords.col + deltaCol);
+              const updatedEndId =
+                (newSelectionEndCoords.row + deltaRow) * COLS +
+                (newSelectionEndCoords.col + deltaCol);
+
+              setSelection(movePreview);
+              setSelectionStart(updatedStartId);
+              setSelectionEnd(updatedEndId);
+            }
+
+            setMoveStart(null);
+            setMovePreview(null);
           }
         }}
         onContextMenu={(e) => e.preventDefault()}
