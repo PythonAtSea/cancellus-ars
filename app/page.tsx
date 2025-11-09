@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Eraser, MediaStop, Pen, SquareDashed } from "../components/icons";
+import {
+  ArrowsOppositeDirectionX,
+  Eraser,
+  MediaStop,
+  Pen,
+  SquareDashed,
+} from "../components/icons";
 import { ColorPicker } from "@/components/color-picker";
 
 export default function Home() {
@@ -15,8 +21,8 @@ export default function Home() {
   );
   const [tool, setTool] = useState("pen");
   const [isMouseDown, setIsMouseDown] = useState(false);
-  const [primaryColor, setPrimaryColor] = useState("#FF0000");
-  const [secondaryColor, setSecondaryColor] = useState("#0000FF");
+  const [primaryColor, setPrimaryColor] = useState("#991717");
+  const [secondaryColor, setSecondaryColor] = useState("#210a66");
   const [currentColor, setCurrentColor] = useState("transparent");
   const [currentButton, setCurrentButton] = useState<number | null>(null);
   const [selection, setSelection] = useState<number[] | null>(null);
@@ -227,6 +233,12 @@ export default function Home() {
     }
   };
 
+  const handleSwapColors = () => {
+    const primary = primaryColor;
+    setPrimaryColor(secondaryColor);
+    setSecondaryColor(primary);
+  };
+
   return (
     <div>
       <div className="grid grid-cols-2 gap-4">
@@ -277,7 +289,7 @@ export default function Home() {
             {selection && (
               <>
                 <button
-                  className="border border-border p-2 bg-red-700 hover:bg-red-500"
+                  className="border border-border p-2 bg-red-700 hover:bg-red-700/80"
                   onClick={() => {
                     setSelection(null);
                     setSelectionStart(null);
@@ -297,6 +309,12 @@ export default function Home() {
               <label className="block text-sm mb-1">Primary:</label>
               <ColorPicker color={primaryColor} onChange={setPrimaryColor} />
             </div>
+            <button
+              className="border border-border px-4"
+              onClick={handleSwapColors}
+            >
+              <ArrowsOppositeDirectionX />
+            </button>
             <div>
               <label className="block text-sm mb-1">Secondary:</label>
               <ColorPicker
