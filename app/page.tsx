@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eraser, Pen, SquareDashed } from "../components/icons";
+import { Eraser, MediaStop, Pen, SquareDashed } from "../components/icons";
 import { ColorPicker } from "@/components/color-picker";
 
 export default function Home() {
@@ -22,6 +22,10 @@ export default function Home() {
   const [selection, setSelection] = useState<number[] | null>(null);
   const [selectionStart, setSelectionStart] = useState<number | null>(null);
   const [selectionEnd, setSelectionEnd] = useState<number | null>(null);
+  const [rectangleStart, setRectangleStart] = useState<number | null>(null);
+  const [rectanglePreview, setRectanglePreview] = useState<number[] | null>(
+    null
+  );
 
   const getCellCoords = (id: number) => {
     return {
@@ -60,13 +64,63 @@ export default function Home() {
     return { minRow, maxRow, minCol, maxCol };
   };
 
-  const getCellBorderClasses = (cellId: number) => {
+  const getHoverStyle = (
+    tool: string,
+    currentColor: string,
+    primaryColor: string
+  ) => {
+    if (tool === "pen") {
+      return {
+        backgroundColor:
+          currentColor === "transparent" ? primaryColor : currentColor,
+      };
+    } else if (tool === "eraser") {
+      return {
+        backgroundColor: "transparent",
+      };
+    }
+    return {};
+  };
+
+  const getCellBorderStyles = (cellId: number) => {
+    if (rectanglePreview && rectanglePreview.includes(cellId)) {
+      const bounds = getSelectionBounds(rectanglePreview);
+      if (!bounds) return {};
+
+      const { minRow, maxRow, minCol, maxCol } = bounds;
+      const coords = getCellCoords(cellId);
+
+      const isTop = coords.row === minRow;
+      const isBottom = coords.row === maxRow;
+      const isLeft = coords.col === minCol;
+      const isRight = coords.col === maxCol;
+
+      const borderColor =
+        currentColor === "transparent" ? "var(--border)" : currentColor;
+      const baseBorderColor = "var(--border)";
+
+      return {
+        borderTop: isTop
+          ? `2px solid ${borderColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderBottom: isBottom
+          ? `2px solid ${borderColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderLeft: isLeft
+          ? `2px solid ${borderColor}`
+          : `1px solid ${baseBorderColor}`,
+        borderRight: isRight
+          ? `2px solid ${borderColor}`
+          : `1px solid ${baseBorderColor}`,
+      };
+    }
+
     if (!selection || !selection.includes(cellId)) {
-      return "border-border border";
+      return {};
     }
 
     const bounds = getSelectionBounds(selection);
-    if (!bounds) return "border-border border";
+    if (!bounds) return {};
 
     const { minRow, maxRow, minCol, maxCol } = bounds;
     const coords = getCellCoords(cellId);
@@ -76,18 +130,23 @@ export default function Home() {
     const isLeft = coords.col === minCol;
     const isRight = coords.col === maxCol;
 
-    const borders = [];
-    if (isTop) borders.push("border-t-green-500 border-t-2");
-    if (isBottom) borders.push("border-b-green-500 border-b-2");
-    if (isLeft) borders.push("border-l-green-500 border-l-2");
-    if (isRight) borders.push("border-r-green-500 border-r-2");
+    const greenColor = "rgb(34, 197, 94)";
+    const baseBorderColor = "var(--border)";
 
-    if (!isTop) borders.push("border-t-border");
-    if (!isBottom) borders.push("border-b-border");
-    if (!isLeft) borders.push("border-l-border");
-    if (!isRight) borders.push("border-r-border");
-
-    return `border ${borders.join(" ")}`;
+    return {
+      borderTop: isTop
+        ? `2px solid ${greenColor}`
+        : `1px solid ${baseBorderColor}`,
+      borderBottom: isBottom
+        ? `2px solid ${greenColor}`
+        : `1px solid ${baseBorderColor}`,
+      borderLeft: isLeft
+        ? `2px solid ${greenColor}`
+        : `1px solid ${baseBorderColor}`,
+      borderRight: isRight
+        ? `2px solid ${greenColor}`
+        : `1px solid ${baseBorderColor}`,
+    };
   };
 
   const handleCellColor = (id: number, color: string) => {
@@ -133,6 +192,17 @@ export default function Home() {
       setSelectionStart(id);
       setSelectionEnd(id);
       setSelection([id]);
+    } else if (tool === "rectangle") {
+      setRectangleStart(id);
+      setRectanglePreview([id]);
+      if (event.button === 0) {
+        setCurrentColor(primaryColor);
+        setCurrentButton(0);
+      } else if (event.button === 2) {
+        event.preventDefault();
+        setCurrentColor(secondaryColor);
+        setCurrentButton(2);
+      }
     }
   };
 
@@ -142,6 +212,14 @@ export default function Home() {
         if (!selection || selection.includes(id)) {
           handleCellColor(id, currentColor);
         }
+      } else if (tool === "rectangle" && rectangleStart !== null) {
+        let rectangleCells = getSelectedCells(rectangleStart, id);
+        if (selection && selection.length > 0) {
+          rectangleCells = rectangleCells.filter((cellId) =>
+            selection.includes(cellId)
+          );
+        }
+        setRectanglePreview(rectangleCells);
       }
     } else if (isMouseDown && tool === "select" && selectionStart !== null) {
       setSelectionEnd(id);
@@ -181,13 +259,21 @@ export default function Home() {
               }`}
               onClick={() => {
                 setTool("select");
-                setSelection(null);
-                setSelectionStart(null);
-                setSelectionEnd(null);
               }}
             >
               <SquareDashed className="inline-block" /> Select
             </button>
+            <button
+              className={`border border-border p-2 ${
+                tool === "rectangle" ? "bg-border" : ""
+              }`}
+              onClick={() => {
+                setTool("rectangle");
+              }}
+            >
+              <MediaStop className="inline-block" /> Rectangle
+            </button>
+
             {selection && (
               <>
                 <button
@@ -240,6 +326,21 @@ export default function Home() {
             selectionStart !== null &&
             selectionEnd !== null
           ) {
+          } else if (
+            tool === "rectangle" &&
+            rectangleStart !== null &&
+            rectanglePreview !== null &&
+            currentColor
+          ) {
+            setCells((prevCells) =>
+              prevCells.map((cell) =>
+                rectanglePreview.includes(cell.id)
+                  ? { ...cell, color: currentColor }
+                  : cell
+              )
+            );
+            setRectangleStart(null);
+            setRectanglePreview(null);
           }
         }}
         onContextMenu={(e) => e.preventDefault()}
@@ -249,10 +350,22 @@ export default function Home() {
             onMouseDown={(event) => handleCellMouseDown(cell.id, event)}
             onMouseEnter={() => handleCellMouseEnter(cell.id)}
             key={cell.id}
-            className={`w-8 h-8 flex items-center justify-center ${getCellBorderClasses(
-              cell.id
-            )}`}
-            style={{ backgroundColor: cell.color }}
+            className="w-8 h-8 flex items-center justify-center border"
+            style={{
+              backgroundColor: cell.color,
+              ...getCellBorderStyles(cell.id),
+            }}
+            onMouseOver={(e) => {
+              const hoverStyle = getHoverStyle(
+                tool,
+                currentColor,
+                primaryColor
+              );
+              Object.assign(e.currentTarget.style, hoverStyle);
+            }}
+            onMouseOut={(e) => {
+              e.currentTarget.style.backgroundColor = cell.color;
+            }}
           ></button>
         ))}
       </div>
