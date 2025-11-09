@@ -2,20 +2,77 @@
 
 import { useState } from "react";
 import {
-  ArrowsOppositeDirectionX,
   CaretMaximize,
   Eraser,
   MediaStop,
   Pen,
   SquareDashed,
 } from "../components/icons";
-import { ColorPicker } from "@/components/color-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+const colorPallette = [
+  "#000000",
+  "#40414d",
+  "#696e80",
+  "#a3b4cc",
+  "#ffffff",
+  "#36a3d9",
+  "#173899",
+  "#210a66",
+  "#260240",
+  "#4b0459",
+  "#802671",
+  "#b35181",
+  "#cc7078",
+  "#d99f82",
+  "#e6b85c",
+  "#cc7333",
+  "#a64319",
+  "#991717",
+  "#731d0c",
+  "#592716",
+  "#734417",
+  "#8c6631",
+  "#b39c59",
+  "#93a632",
+  "#3b801a",
+  "#095910",
+  "#26402f",
+  "#338060",
+  "#39bfa9",
+  "#ccb4a3",
+  "#807669",
+  "#4d4a40",
+];
+
+const canvasSizes = [
+  {
+    label: "16x16",
+    width: 16,
+    height: 16,
+  },
+  {
+    label: "8x8",
+    width: 8,
+    height: 8,
+  },
+  {
+    label: "Flag (10x15)",
+    width: 15,
+    height: 10,
+  },
+];
 
 export default function Home() {
-  const ROWS = 16;
-  const COLS = 16;
+  const [rows, setRows] = useState(16);
+  const [cols, setCols] = useState(16);
   const [cells, setCells] = useState(
-    Array.from({ length: ROWS * COLS }).map((_, index) => ({
+    Array.from({ length: rows * cols }).map((_, index) => ({
       id: index,
       color: "transparent",
     }))
@@ -38,8 +95,8 @@ export default function Home() {
 
   const getCellCoords = (id: number) => {
     return {
-      row: Math.floor(id / COLS),
-      col: id % COLS,
+      row: Math.floor(id / cols),
+      col: id % cols,
     };
   };
 
@@ -55,7 +112,7 @@ export default function Home() {
     const selectedCells: number[] = [];
     for (let row = minRow; row <= maxRow; row++) {
       for (let col = minCol; col <= maxCol; col++) {
-        selectedCells.push(row * COLS + col);
+        selectedCells.push(row * cols + col);
       }
     }
     return selectedCells;
@@ -86,21 +143,21 @@ export default function Home() {
 
     if (bounds.minRow + deltaRow < 0) {
       clampedDeltaRow = -bounds.minRow;
-    } else if (bounds.maxRow + deltaRow >= ROWS) {
-      clampedDeltaRow = ROWS - 1 - bounds.maxRow;
+    } else if (bounds.maxRow + deltaRow >= rows) {
+      clampedDeltaRow = rows - 1 - bounds.maxRow;
     }
 
     if (bounds.minCol + deltaCol < 0) {
       clampedDeltaCol = -bounds.minCol;
-    } else if (bounds.maxCol + deltaCol >= COLS) {
-      clampedDeltaCol = COLS - 1 - bounds.maxCol;
+    } else if (bounds.maxCol + deltaCol >= cols) {
+      clampedDeltaCol = cols - 1 - bounds.maxCol;
     }
 
     return selectedCells.map((id) => {
       const coords = getCellCoords(id);
       const newRow = coords.row + clampedDeltaRow;
       const newCol = coords.col + clampedDeltaCol;
-      return newRow * COLS + newCol;
+      return newRow * cols + newCol;
     });
   };
 
@@ -312,12 +369,6 @@ export default function Home() {
     }
   };
 
-  const handleSwapColors = () => {
-    const primary = primaryColor;
-    setPrimaryColor(secondaryColor);
-    setSecondaryColor(primary);
-  };
-
   return (
     <div>
       <div className="grid grid-cols-2 gap-4">
@@ -361,9 +412,7 @@ export default function Home() {
               onClick={() => {
                 setTool("move");
                 if (!selection) {
-                  setSelection(cells.map((cell) => cell.id));
-                  setSelectionStart(0);
-                  setSelectionEnd(cells.length - 1);
+                  setTool("select");
                 }
               }}
             >
@@ -383,7 +432,7 @@ export default function Home() {
             {selection && (
               <>
                 <button
-                  className="border border-border p-2 bg-red-700 hover:bg-red-700/80"
+                  className="border border-border p-2 bg-secondary hover:bg-secondary/80"
                   onClick={() => {
                     setSelection(null);
                     setSelectionStart(null);
@@ -397,166 +446,216 @@ export default function Home() {
                 >
                   Clear
                 </button>
+                <button
+                  className="border border-border p-2 bg-red-700 hover:bg-red-700/80"
+                  onClick={() => {
+                    setCells((prevCells) =>
+                      prevCells.map((cell) =>
+                        selection.includes(cell.id)
+                          ? { ...cell, color: "transparent" }
+                          : cell
+                      )
+                    );
+                    setSelection(null);
+                    setSelectionStart(null);
+                    setSelectionEnd(null);
+                    setMoveStart(null);
+                    setMovePreview(null);
+                  }}
+                >
+                  Erase
+                </button>
               </>
             )}
+          </div>
+          <div
+            className="grid gap-0 checkered border-2 border-border"
+            style={{
+              gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+              width: "fit-content",
+            }}
+            onMouseLeave={() => {
+              setIsMouseDown(false);
+              setCurrentButton(null);
+              setRectangleStart(null);
+              setRectanglePreview(null);
+              setMoveStart(null);
+              setMovePreview(null);
+            }}
+            onMouseUp={() => {
+              setIsMouseDown(false);
+              setCurrentButton(null);
+              if (
+                tool === "select" &&
+                selectionStart !== null &&
+                selectionEnd !== null
+              ) {
+              } else if (
+                tool === "rectangle" &&
+                rectangleStart !== null &&
+                rectanglePreview !== null &&
+                currentColor
+              ) {
+                setCells((prevCells) =>
+                  prevCells.map((cell) =>
+                    rectanglePreview.includes(cell.id)
+                      ? { ...cell, color: currentColor }
+                      : cell
+                  )
+                );
+                setRectangleStart(null);
+                setRectanglePreview(null);
+              } else if (
+                tool === "move" &&
+                movePreview !== null &&
+                selection &&
+                moveStart !== null
+              ) {
+                const firstCellOldCoords = getCellCoords(selection[0]);
+                const firstCellNewCoords = getCellCoords(movePreview[0]);
+                const deltaRow =
+                  firstCellNewCoords.row - firstCellOldCoords.row;
+                const deltaCol =
+                  firstCellNewCoords.col - firstCellOldCoords.col;
+
+                if (deltaRow !== 0 || deltaCol !== 0) {
+                  const colorMap = new Map<number, string>();
+                  selection.forEach((cellId) => {
+                    colorMap.set(cellId, cells[cellId].color);
+                  });
+
+                  setCells((prevCells) => {
+                    const newCells = [...prevCells];
+
+                    selection.forEach((cellId) => {
+                      if (!movePreview.includes(cellId)) {
+                        newCells[cellId] = {
+                          ...newCells[cellId],
+                          color: "transparent",
+                        };
+                      }
+                    });
+
+                    selection.forEach((oldCellId) => {
+                      const oldCoords = getCellCoords(oldCellId);
+                      const newRow = oldCoords.row + deltaRow;
+                      const newCol = oldCoords.col + deltaCol;
+
+                      if (
+                        newRow >= 0 &&
+                        newRow < rows &&
+                        newCol >= 0 &&
+                        newCol < cols
+                      ) {
+                        const newCellId = newRow * cols + newCol;
+                        const color = colorMap.get(oldCellId) || "transparent";
+                        newCells[newCellId] = { ...newCells[newCellId], color };
+                      }
+                    });
+
+                    return newCells;
+                  });
+
+                  const newSelectionStart = selection[0];
+                  const newSelectionEnd = selection[selection.length - 1];
+                  const newSelectionStartCoords =
+                    getCellCoords(newSelectionStart);
+                  const newSelectionEndCoords = getCellCoords(newSelectionEnd);
+
+                  const updatedStartId =
+                    (newSelectionStartCoords.row + deltaRow) * cols +
+                    (newSelectionStartCoords.col + deltaCol);
+                  const updatedEndId =
+                    (newSelectionEndCoords.row + deltaRow) * cols +
+                    (newSelectionEndCoords.col + deltaCol);
+
+                  setSelection(movePreview);
+                  setSelectionStart(updatedStartId);
+                  setSelectionEnd(updatedEndId);
+                }
+
+                setMoveStart(null);
+                setMovePreview(null);
+              }
+            }}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {cells.map((cell) => (
+              <button
+                onMouseDown={(event) => handleCellMouseDown(cell.id, event)}
+                onMouseEnter={() => handleCellMouseEnter(cell.id)}
+                key={cell.id}
+                className="w-8 h-8 flex items-center justify-center border"
+                style={{
+                  backgroundColor: cell.color,
+                  ...getCellBorderStyles(cell.id),
+                }}
+                onMouseOver={(e) => {
+                  const hoverStyle = getHoverStyle(
+                    tool,
+                    currentColor,
+                    primaryColor
+                  );
+                  Object.assign(e.currentTarget.style, hoverStyle);
+                }}
+                onMouseOut={(e) => {
+                  e.currentTarget.style.backgroundColor = cell.color;
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              ></button>
+            ))}
           </div>
         </div>
         <div>
           <h2 className="text-lg font-semibold mb-2">Colors:</h2>
           <div className="border border-border p-4 flex flex-row align-middle gap-2 mb-6">
-            <div>
-              <label className="block text-sm mb-1">Primary:</label>
-              <ColorPicker color={primaryColor} onChange={setPrimaryColor} />
-            </div>
-            <button
-              className="border border-border px-4"
-              onClick={handleSwapColors}
+            <div
+              className="grid grid-cols-8 gap-2"
+              onContextMenu={(e) => {
+                e.preventDefault();
+              }}
             >
-              <ArrowsOppositeDirectionX />
-            </button>
-            <div>
-              <label className="block text-sm mb-1">Secondary:</label>
-              <ColorPicker
-                color={secondaryColor}
-                onChange={setSecondaryColor}
-              />
+              {colorPallette.map((color) => (
+                <button
+                  key={color}
+                  className={`w-8 h-8 border border-border ${
+                    color === primaryColor
+                      ? "ring-2 ring-primary"
+                      : color === secondaryColor
+                      ? "ring-2 ring-ring"
+                      : ""
+                  }`}
+                  style={{ backgroundColor: color }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setSecondaryColor(color);
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setCurrentColor(color);
+                    setPrimaryColor(color);
+                  }}
+                />
+              ))}
             </div>
           </div>
+          <h2 className="text-lg font-semibold mb-2">Canvas:</h2>
+          <div className="border border-border p-4 flex flex-row align-middle gap-2 mb-6">
+            <Select>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a canvas" />
+              </SelectTrigger>
+              <SelectContent>
+                {canvasSizes.map((size) => (
+                  <SelectItem key={size.label} value={size.label}>
+                    {size.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-      </div>
-      <div
-        className="grid gap-0 checkered border-2 border-border"
-        style={{
-          gridTemplateColumns: `repeat(${COLS}, minmax(0, 1fr))`,
-          gridTemplateRows: `repeat(${ROWS}, minmax(0, 1fr))`,
-          width: "fit-content",
-        }}
-        onMouseLeave={() => {
-          setIsMouseDown(false);
-          setCurrentButton(null);
-          setRectangleStart(null);
-          setRectanglePreview(null);
-          setMoveStart(null);
-          setMovePreview(null);
-        }}
-        onMouseUp={() => {
-          setIsMouseDown(false);
-          setCurrentButton(null);
-          if (
-            tool === "select" &&
-            selectionStart !== null &&
-            selectionEnd !== null
-          ) {
-          } else if (
-            tool === "rectangle" &&
-            rectangleStart !== null &&
-            rectanglePreview !== null &&
-            currentColor
-          ) {
-            setCells((prevCells) =>
-              prevCells.map((cell) =>
-                rectanglePreview.includes(cell.id)
-                  ? { ...cell, color: currentColor }
-                  : cell
-              )
-            );
-            setRectangleStart(null);
-            setRectanglePreview(null);
-          } else if (
-            tool === "move" &&
-            movePreview !== null &&
-            selection &&
-            moveStart !== null
-          ) {
-            const firstCellOldCoords = getCellCoords(selection[0]);
-            const firstCellNewCoords = getCellCoords(movePreview[0]);
-            const deltaRow = firstCellNewCoords.row - firstCellOldCoords.row;
-            const deltaCol = firstCellNewCoords.col - firstCellOldCoords.col;
-
-            if (deltaRow !== 0 || deltaCol !== 0) {
-              const colorMap = new Map<number, string>();
-              selection.forEach((cellId) => {
-                colorMap.set(cellId, cells[cellId].color);
-              });
-
-              setCells((prevCells) => {
-                const newCells = [...prevCells];
-
-                selection.forEach((cellId) => {
-                  if (!movePreview.includes(cellId)) {
-                    newCells[cellId] = {
-                      ...newCells[cellId],
-                      color: "transparent",
-                    };
-                  }
-                });
-
-                selection.forEach((oldCellId) => {
-                  const oldCoords = getCellCoords(oldCellId);
-                  const newRow = oldCoords.row + deltaRow;
-                  const newCol = oldCoords.col + deltaCol;
-
-                  if (
-                    newRow >= 0 &&
-                    newRow < ROWS &&
-                    newCol >= 0 &&
-                    newCol < COLS
-                  ) {
-                    const newCellId = newRow * COLS + newCol;
-                    const color = colorMap.get(oldCellId) || "transparent";
-                    newCells[newCellId] = { ...newCells[newCellId], color };
-                  }
-                });
-
-                return newCells;
-              });
-
-              const newSelectionStart = selection[0];
-              const newSelectionEnd = selection[selection.length - 1];
-              const newSelectionStartCoords = getCellCoords(newSelectionStart);
-              const newSelectionEndCoords = getCellCoords(newSelectionEnd);
-
-              const updatedStartId =
-                (newSelectionStartCoords.row + deltaRow) * COLS +
-                (newSelectionStartCoords.col + deltaCol);
-              const updatedEndId =
-                (newSelectionEndCoords.row + deltaRow) * COLS +
-                (newSelectionEndCoords.col + deltaCol);
-
-              setSelection(movePreview);
-              setSelectionStart(updatedStartId);
-              setSelectionEnd(updatedEndId);
-            }
-
-            setMoveStart(null);
-            setMovePreview(null);
-          }
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        {cells.map((cell) => (
-          <button
-            onMouseDown={(event) => handleCellMouseDown(cell.id, event)}
-            onMouseEnter={() => handleCellMouseEnter(cell.id)}
-            key={cell.id}
-            className="w-8 h-8 flex items-center justify-center border"
-            style={{
-              backgroundColor: cell.color,
-              ...getCellBorderStyles(cell.id),
-            }}
-            onMouseOver={(e) => {
-              const hoverStyle = getHoverStyle(
-                tool,
-                currentColor,
-                primaryColor
-              );
-              Object.assign(e.currentTarget.style, hoverStyle);
-            }}
-            onMouseOut={(e) => {
-              e.currentTarget.style.backgroundColor = cell.color;
-            }}
-          ></button>
-        ))}
       </div>
     </div>
   );
