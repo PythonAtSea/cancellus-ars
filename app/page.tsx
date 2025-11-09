@@ -369,6 +369,27 @@ export default function Home() {
     }
   };
 
+  const handleCanvasSizeChange = (sizeLabel: string) => {
+    const size = canvasSizes.find((s) => s.label === sizeLabel);
+    if (size) {
+      setRows(size.height);
+      setCols(size.width);
+      setCells(
+        Array.from({ length: size.width * size.height }).map((_, index) => ({
+          id: index,
+          color: "transparent",
+        }))
+      );
+      setSelection(null);
+      setSelectionStart(null);
+      setSelectionEnd(null);
+      setRectangleStart(null);
+      setRectanglePreview(null);
+      setMoveStart(null);
+      setMovePreview(null);
+    }
+  };
+
   return (
     <div>
       <div className="grid grid-cols-2 gap-4">
@@ -642,7 +663,7 @@ export default function Home() {
           </div>
           <h2 className="text-lg font-semibold mb-2">Canvas:</h2>
           <div className="border border-border p-4 flex flex-row align-middle gap-2 mb-6">
-            <Select>
+            <Select onValueChange={handleCanvasSizeChange} defaultValue="16x16">
               <SelectTrigger>
                 <SelectValue placeholder="Select a canvas" />
               </SelectTrigger>
