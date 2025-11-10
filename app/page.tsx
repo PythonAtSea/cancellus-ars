@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 const colorPallette = [
   "#000000",
   "#40414d",
@@ -97,6 +98,7 @@ export default function Home() {
   const [scale, setScale] = useState(4);
   const [padding, setPadding] = useState(0);
   const [background, setBackground] = useState("transparent");
+  const [grid, setGrid] = useState(true);
 
   const getCellCoords = (id: number) => {
     return {
@@ -203,16 +205,16 @@ export default function Home() {
       return {
         borderTop: isTop
           ? `2px solid ${blueColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderBottom: isBottom
           ? `2px solid ${blueColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderLeft: isLeft
           ? `2px solid ${blueColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderRight: isRight
           ? `2px solid ${blueColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
       };
     }
 
@@ -235,16 +237,16 @@ export default function Home() {
       return {
         borderTop: isTop
           ? `2px solid ${borderColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderBottom: isBottom
           ? `2px solid ${borderColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderLeft: isLeft
           ? `2px solid ${borderColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
         borderRight: isRight
           ? `2px solid ${borderColor}`
-          : `1px solid ${baseBorderColor}`,
+          : (grid && `1px solid ${baseBorderColor}`) || ``,
       };
     }
 
@@ -269,16 +271,16 @@ export default function Home() {
     return {
       borderTop: isTop
         ? `2px solid ${greenColor}`
-        : `1px solid ${baseBorderColor}`,
+        : (grid && `1px solid ${baseBorderColor}`) || ``,
       borderBottom: isBottom
         ? `2px solid ${greenColor}`
-        : `1px solid ${baseBorderColor}`,
+        : (grid && `1px solid ${baseBorderColor}`) || ``,
       borderLeft: isLeft
         ? `2px solid ${greenColor}`
-        : `1px solid ${baseBorderColor}`,
+        : (grid && `1px solid ${baseBorderColor}`) || ``,
       borderRight: isRight
         ? `2px solid ${greenColor}`
-        : `1px solid ${baseBorderColor}`,
+        : (grid && `1px solid ${baseBorderColor}`) || ``,
     };
   };
 
@@ -682,7 +684,9 @@ export default function Home() {
                 onMouseDown={(event) => handleCellMouseDown(cell.id, event)}
                 onMouseEnter={() => handleCellMouseEnter(cell.id)}
                 key={cell.id}
-                className="w-8 h-8 flex items-center justify-center border"
+                className={`w-8 h-8 flex items-center justify-center ${
+                  grid ? "border" : ""
+                }`}
                 style={{
                   backgroundColor: cell.color,
                   ...getCellBorderStyles(cell.id),
@@ -699,7 +703,7 @@ export default function Home() {
                   e.currentTarget.style.backgroundColor = cell.color;
                 }}
                 onContextMenu={(e) => e.preventDefault()}
-              ></button>
+              />
             ))}
           </div>
         </div>
@@ -738,24 +742,34 @@ export default function Home() {
           </div>
           <h2 className="text-lg font-semibold mb-2">Canvas:</h2>
           <div className="border border-border p-4 flex flex-col align-middle gap-2 mb-6">
-            <Select onValueChange={handleCanvasSizeChange} defaultValue="16x16">
-              <SelectTrigger>
-                <SelectValue placeholder="Select a canvas" />
-              </SelectTrigger>
-              <SelectContent>
-                {canvasSizes.map((size) => (
-                  <SelectItem key={size.label} value={size.label}>
-                    {size.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex flex-row gap-2 items-start">
+              <div>
+                <h4 className="text-xs text-muted-foreground mb-1">Size:</h4>
+                <Select
+                  onValueChange={handleCanvasSizeChange}
+                  defaultValue="16x16"
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a canvas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {canvasSizes.map((size) => (
+                      <SelectItem key={size.label} value={size.label}>
+                        {size.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <h4 className="text-xs text-muted-foreground mb-1">Grid:</h4>
+                <Switch checked={grid} onCheckedChange={setGrid} />
+              </div>
+            </div>
             <h3 className="mt-6">Save as</h3>
             <div className="flex flex-row gap-2 items-end">
               <div>
-                <h4 className="text-xs text-secondary-foreground mb-1">
-                  Format:
-                </h4>
+                <h4 className="text-xs text-muted-foreground mb-1">Format:</h4>
                 <Select
                   onValueChange={(e) => {
                     setFormat(e);
@@ -776,9 +790,7 @@ export default function Home() {
                 </Select>
               </div>
               <div>
-                <h4 className="text-xs text-secondary-foreground mb-1">
-                  Scale:
-                </h4>
+                <h4 className="text-xs text-muted-foreground mb-1">Scale:</h4>
                 <Select
                   onValueChange={(e) => setScale(Number(e))}
                   value={scale.toString()}
@@ -796,9 +808,7 @@ export default function Home() {
                 </Select>
               </div>
               <div>
-                <h4 className="text-xs text-secondary-foreground mb-1">
-                  Padding:
-                </h4>
+                <h4 className="text-xs text-muted-foreground mb-1">Padding:</h4>
                 <Select
                   onValueChange={(e) => setPadding(Number(e))}
                   value={padding.toString()}
@@ -816,7 +826,7 @@ export default function Home() {
                 </Select>
               </div>
               <div>
-                <h4 className="text-xs text-secondary-foreground mb-1">
+                <h4 className="text-xs text-muted-foreground mb-1">
                   Background:
                 </h4>
                 <Select
