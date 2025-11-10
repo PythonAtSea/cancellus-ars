@@ -96,6 +96,7 @@ export default function Home() {
   const [format, setFormat] = useState("svg");
   const [scale, setScale] = useState(4);
   const [padding, setPadding] = useState(0);
+  const [background, setBackground] = useState("transparent");
 
   const getCellCoords = (id: number) => {
     return {
@@ -395,13 +396,23 @@ export default function Home() {
   };
 
   const handleExport = () => {
+    const paddedWidth = cols * scale + padding * scale * 2;
+    const paddedHeight = rows * scale + padding * scale * 2;
+    const paddingOffset = padding * scale;
+
     if (format === "svg") {
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${
-        cols * scale
-      }" height="${rows * scale}"><g transform="scale(${scale})">${cells
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${paddedWidth}" height="${paddedHeight}"><g transform="scale(${scale})"><rect x="0" y="0" width="${
+        paddedWidth / scale
+      }" height="${
+        paddedHeight / scale
+      }" fill="transparent" /><rect x="0" y="0" width="${
+        paddedWidth / scale
+      }" height="${paddedHeight / scale}" fill="${background}" />${cells
         .map((cell) => {
           const { row, col } = getCellCoords(cell.id);
-          return `<rect x="${col}" y="${row}" width="1" height="1" fill="${cell.color}" />`;
+          return `<rect x="${col + padding}" y="${
+            row + padding
+          }" width="1" height="1" fill="${cell.color}" />`;
         })
         .join("")}</g></svg>`;
       const blob = new Blob([svg], { type: "image/svg+xml" });
@@ -414,14 +425,26 @@ export default function Home() {
     }
     if (format === "png" || format === "jpg") {
       const canvas = document.createElement("canvas");
-      canvas.width = cols * scale;
-      canvas.height = rows * scale;
+      canvas.width = paddedWidth;
+      canvas.height = paddedHeight;
       const ctx = canvas.getContext("2d");
       if (ctx) {
+        if (background === "white") {
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, paddedWidth, paddedHeight);
+        } else if (background === "black") {
+          ctx.fillStyle = "black";
+          ctx.fillRect(0, 0, paddedWidth, paddedHeight);
+        }
         cells.forEach((cell) => {
           const { row, col } = getCellCoords(cell.id);
           ctx.fillStyle = cell.color;
-          ctx.fillRect(col * scale, row * scale, scale, scale);
+          ctx.fillRect(
+            col * scale + paddingOffset,
+            row * scale + paddingOffset,
+            scale,
+            scale
+          );
         });
         canvas.toBlob(
           (blob) => {
@@ -733,7 +756,15 @@ export default function Home() {
                 <h4 className="text-xs text-secondary-foreground mb-1">
                   Format:
                 </h4>
-                <Select onValueChange={(e) => setFormat(e)} value={format}>
+                <Select
+                  onValueChange={(e) => {
+                    setFormat(e);
+                    if (e === "jpg" && background === "transparent") {
+                      setBackground("white");
+                    }
+                  }}
+                  value={format}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Select format" />
                   </SelectTrigger>
@@ -781,6 +812,26 @@ export default function Home() {
                     <SelectItem value="2">2 (scaled) pixels</SelectItem>
                     <SelectItem value="4">4 (scaled) pixels</SelectItem>
                     <SelectItem value="8">8 (scaled) pixels</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <h4 className="text-xs text-secondary-foreground mb-1">
+                  Background:
+                </h4>
+                <Select
+                  onValueChange={(e) => setBackground(e)}
+                  value={background}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select background" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem disabled={format === "jpg"} value="transparent">
+                      Transparent
+                    </SelectItem>
+                    <SelectItem value="white">White</SelectItem>
+                    <SelectItem value="black">Black</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
