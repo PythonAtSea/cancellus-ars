@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 const colorPallette = [
   "#000000",
   "#40414d",
@@ -92,6 +93,9 @@ export default function Home() {
   );
   const [moveStart, setMoveStart] = useState<number | null>(null);
   const [movePreview, setMovePreview] = useState<number[] | null>(null);
+  const [format, setFormat] = useState("svg");
+  const [scale, setScale] = useState(4);
+  const [padding, setPadding] = useState(0);
 
   const getCellCoords = (id: number) => {
     return {
@@ -390,6 +394,54 @@ export default function Home() {
     }
   };
 
+  const handleExport = () => {
+    if (format === "svg") {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${
+        cols * scale
+      }" height="${rows * scale}"><g transform="scale(${scale})">${cells
+        .map((cell) => {
+          const { row, col } = getCellCoords(cell.id);
+          return `<rect x="${col}" y="${row}" width="1" height="1" fill="${cell.color}" />`;
+        })
+        .join("")}</g></svg>`;
+      const blob = new Blob([svg], { type: "image/svg+xml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "exported_image.svg";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    if (format === "png" || format === "jpg") {
+      const canvas = document.createElement("canvas");
+      canvas.width = cols * scale;
+      canvas.height = rows * scale;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        cells.forEach((cell) => {
+          const { row, col } = getCellCoords(cell.id);
+          ctx.fillStyle = cell.color;
+          ctx.fillRect(col * scale, row * scale, scale, scale);
+        });
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download =
+                format === "png" ? "exported_image.png" : "exported_image.jpg";
+              a.click();
+              URL.revokeObjectURL(url);
+            }
+          },
+          format === "png" ? "image/png" : "image/jpeg",
+          1
+        );
+      }
+    }
+  };
+
   return (
     <div>
       <div className="grid grid-cols-2 gap-4">
@@ -662,7 +714,7 @@ export default function Home() {
             </div>
           </div>
           <h2 className="text-lg font-semibold mb-2">Canvas:</h2>
-          <div className="border border-border p-4 flex flex-row align-middle gap-2 mb-6">
+          <div className="border border-border p-4 flex flex-col align-middle gap-2 mb-6">
             <Select onValueChange={handleCanvasSizeChange} defaultValue="16x16">
               <SelectTrigger>
                 <SelectValue placeholder="Select a canvas" />
@@ -675,6 +727,70 @@ export default function Home() {
                 ))}
               </SelectContent>
             </Select>
+            <h3 className="mt-6">Save as</h3>
+            <div className="flex flex-row gap-2 items-end">
+              <div>
+                <h4 className="text-xs text-secondary-foreground mb-1">
+                  Format:
+                </h4>
+                <Select onValueChange={(e) => setFormat(e)} value={format}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select format" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="png">PNG</SelectItem>
+                    <SelectItem value="svg">SVG</SelectItem>
+                    <SelectItem value="jpg">JPG</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <h4 className="text-xs text-secondary-foreground mb-1">
+                  Scale:
+                </h4>
+                <Select
+                  onValueChange={(e) => setScale(Number(e))}
+                  value={scale.toString()}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select scale" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1x</SelectItem>
+                    <SelectItem value="2">2x</SelectItem>
+                    <SelectItem value="4">4x</SelectItem>
+                    <SelectItem value="8">8x</SelectItem>
+                    <SelectItem value="16">16x</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <h4 className="text-xs text-secondary-foreground mb-1">
+                  Padding:
+                </h4>
+                <Select
+                  onValueChange={(e) => setPadding(Number(e))}
+                  value={padding.toString()}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select padding" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">None</SelectItem>
+                    <SelectItem value="1">1 (scaled) pixel</SelectItem>
+                    <SelectItem value="2">2 (scaled) pixels</SelectItem>
+                    <SelectItem value="4">4 (scaled) pixels</SelectItem>
+                    <SelectItem value="8">8 (scaled) pixels</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button
+                onClick={handleExport}
+                disabled={!currentColor || !primaryColor}
+              >
+                Export
+              </Button>
+            </div>
           </div>
         </div>
       </div>
